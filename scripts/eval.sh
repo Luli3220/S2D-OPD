@@ -14,7 +14,7 @@ if [ "$#" -eq 1 ]; then
 fi
 
 export PYTHON_BIN=${PYTHON_BIN:-$(command -v python)}
-export TEST_DATASET=${TEST_DATASET:-"['${REPO_ROOT}/eval/aime26.parquet','${REPO_ROOT}/eval/hmmt_nov_2025.parquet','${REPO_ROOT}/eval/hmmt_feb_2026.parquet']"}
+export TEST_DATASET=${TEST_DATASET:-"['${REPO_ROOT}/eval/aime26.parquet','${REPO_ROOT}/eval/hmmt_nov_2025.parquet','${REPO_ROOT}/eval/hmmt_feb_2026.parquet','${REPO_ROOT}/eval/beyondaime.parquet']"}
 
 # verl initializes a training dataset before entering its validation-only path.
 export TRAIN_DATASET=${TRAIN_DATASET:-"${REPO_ROOT}/eval/aime24.parquet"}

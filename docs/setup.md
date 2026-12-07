@@ -39,6 +39,7 @@ eval/
   aime26.parquet
   hmmt_nov_2025.parquet
   hmmt_feb_2026.parquet
+  beyondaime.parquet
 ```
 
 Download the model weights from [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), [JustRL-DeepSeek-1.5B](https://huggingface.co/hbx/JustRL-DeepSeek-1.5B), and [DeepSeek-R1-Distill-Qwen-1.5B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B). The processed evaluation files are already included.
@@ -208,13 +209,19 @@ JSD top-10% launcher selects per response, whereas TA selects over the rollout.
 
 ## Held-out evaluation
 
-Evaluate a Hugging Face-format model on AIME26 and the two HMMT sets:
+Run the following command to evaluate a Hugging Face-format model on AIME26, both HMMT sets, and BeyondAIME.
 
 ```bash
 bash scripts/eval.sh /path/to/model
 ```
 
-The evaluation launcher uses the same rollout and validation path as training with `VAL_ONLY=True`. Use `TEST_DATASET` to select a subset or `VAL_N` to change the number of sampled responses per problem.
+Run the standalone script to evaluate BeyondAIME only.
+
+```bash
+bash scripts/eval_beyondaime.sh /path/to/model
+```
+
+Both launchers use the training rollout and validation path with `VAL_ONLY=True`. Use `VAL_N` to change the number of sampled responses per problem, or pass a custom `TEST_DATASET` list to `scripts/eval.sh`.
 
 ## Notes
 
