@@ -277,8 +277,10 @@ class vLLMRollout(BaseRollout):
                 logger.warning(f"cudagraph_capture_sizes must be a list, but got {cudagraph_capture_sizes}")
 
         self.validation_seed = int(config.get("seed", 0))
-        replica_rank = self.device_mesh["dp"].get_local_rank()
-        engine_seed = (self.validation_seed + replica_rank) % (2**31)
+        self.replica_rank = self.device_mesh["dp"].get_local_rank()
+        if config.training_seed is not None and config.training_seed < 0:
+            raise ValueError("training_seed must be nonnegative")
+        engine_seed = (self.validation_seed + self.replica_rank) % (2**31)
         self.inference_engine = LLM(
             model=model_path,
             enable_sleep_mode=config.free_cache_engine,
@@ -466,9 +468,19 @@ class vLLMRollout(BaseRollout):
             )
         else:
             with self.update_sampling_params(**kwargs):
+                sampling_params = self.sampling_params
+                if do_sample and not is_validate and self.config.training_seed is not None:
+                    # Derive the same request seeds after a restart from the same step.
+                    step = prompts.meta_info.get("global_steps", 0)
+                    rng = np.random.default_rng([self.config.training_seed, step, self.replica_rank])
+                    sampling_params = []
+                    for seed in rng.integers(0, 2**63 - 1, size=batch_size):
+                        params = copy.copy(self.sampling_params)
+                        params.seed = int(seed)
+                        sampling_params.append(params)
                 outputs = self.inference_engine.generate(
                     prompts=vllm_inputs,  # because we have already convert it to prompt token id
-                    sampling_params=self.sampling_params,
+                    sampling_params=sampling_params,
                     lora_request=lora_requests,
                     use_tqdm=False,
                 )
