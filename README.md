@@ -75,6 +75,7 @@ and the additional student scoring forward.
 ├── scripts/
 │   ├── train_s2d_opd.sh                    # Configurable training entry point
 │   ├── eval.sh                             # Validation-only evaluation entry point
+│   ├── eval_beyondaime.sh                   # BeyondAIME-only evaluation
 │   ├── prepare_skywork_math.py             # Training-data converter
 │   ├── train_ladder.sh                     # Select a divergence percentile interval
 │   ├── train_justrl_qwen_js_top10.sh        # Highest-divergence 10% of tokens
@@ -105,7 +106,7 @@ for commands, signal definitions, and normalization details.
 
 ## Models and data
 
-The datasets under `eval/` have two distinct roles: AIME24 and AIME25 are used for validation during training, while AIME26, HMMT November 2025, and HMMT February 2026 are reserved for held-out evaluation. Download the following model weights separately and place them under `models/`:
+AIME24 and AIME25 under `eval/` are used for validation during training. AIME26, HMMT November 2025, HMMT February 2026, and BeyondAIME are held out for evaluation. Download the model weights below and place them under `models/`.
 
 - [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) (student)
 - [JustRL-DeepSeek-1.5B](https://huggingface.co/hbx/JustRL-DeepSeek-1.5B) (post-RL teacher)
@@ -126,7 +127,8 @@ eval/
 ├── aime25.parquet
 ├── aime26.parquet
 ├── hmmt_nov_2025.parquet
-└── hmmt_feb_2026.parquet
+├── hmmt_feb_2026.parquet
+└── beyondaime.parquet
 ```
 
 The training data is not included. Follow the [setup guide](docs/setup.md#training-data) to prepare the Skywork-OR1 training parquet.
@@ -177,13 +179,21 @@ Checkpoints are saved under `${OUTPUT_ROOT}/${EXPERIMENT_NAME}`, validation gene
 
 ## Evaluation
 
-Evaluate a Hugging Face-format model on the three held-out datasets:
+Run the following command to evaluate a Hugging Face-format model on all four held-out datasets.
 
 ```bash
 bash scripts/eval.sh /path/to/model
 ```
 
-By default, the script evaluates AIME26, HMMT November 2025, and HMMT February 2026. It uses the same rollout and validation path as training with `VAL_ONLY=True`. Set `TEST_DATASET` to evaluate a subset and `VAL_N` to change the number of sampled responses per problem.
+Run the standalone script to evaluate BeyondAIME only.
+
+```bash
+bash scripts/eval_beyondaime.sh /path/to/model
+```
+
+Both scripts use the training rollout and validation path with `VAL_ONLY=True`. Set `VAL_N` to change the number of sampled responses per problem (default 32). The main script also accepts a custom `TEST_DATASET` list. The BeyondAIME-only script defaults to `EXPERIMENT_NAME=s2d_opd_eval_beyondaime`.
+
+The bundled Parquet contains all 100 official test problems. [ByteDance-Seed BeyondAIME release (CC0 1.0)](https://huggingface.co/datasets/ByteDance-Seed/BeyondAIME/tree/c705198ae1043810b1e1693bd879250b51a7a523)
 
 ## Acknowledgments
 

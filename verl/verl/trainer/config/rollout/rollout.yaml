@@ -10,6 +10,9 @@ mode: sync
 # Sampling temperature for rollout.
 temperature: 1.0
 
+# Optional per-request seed base for training with synchronous vLLM.
+training_seed: null
+
 # Top-k sampling parameter. -1 for vLLM rollout, 0 for HF rollout.
 top_k: -1
 

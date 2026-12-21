@@ -61,6 +61,7 @@ MAX_MODEL_LEN=${MAX_MODEL_LEN:-$(( MAX_RESP_LENGTH + MAX_PROMPT_LENGTH > MAX_VAL
 MINI_BATCH_SIZE=${MINI_BATCH_SIZE:-128}
 PPO_MICRO_BATCH_SIZE_PER_GPU=${PPO_MICRO_BATCH_SIZE_PER_GPU:-1}
 TEMPERATURE=${TEMPERATURE:-1.0}
+TRAIN_SEED=${TRAIN_SEED:-null}
 TEACHER_TEMPERATURE=${TEACHER_TEMPERATURE:-1.0}
 REPETITION_PENALTY=${REPETITION_PENALTY:-1.0}
 N_RESPONSES=${N_RESPONSES:-4}
@@ -207,6 +208,7 @@ set +e
   actor_rollout_ref.ref.log_prob_max_token_len_per_gpu="${REF_LOG_PROB_MAX_TOKEN_LEN_PER_GPU}" \
   actor_rollout_ref.rollout.name=vllm \
   actor_rollout_ref.rollout.temperature="${TEMPERATURE}" \
+  actor_rollout_ref.rollout.training_seed="${TRAIN_SEED}" \
   actor_rollout_ref.rollout.log_prob_use_dynamic_bsz=True \
   actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu="${ROLLOUT_LOG_PROB_MAX_TOKEN_LEN_PER_GPU}" \
   +actor_rollout_ref.rollout.reward_mode=delta_opd \
