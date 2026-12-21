@@ -243,6 +243,44 @@ def test_opd2_centering_does_not_renormalize_truncated_student_probabilities():
     torch.testing.assert_close(mean, torch.tensor([[-1.2]]))
 
 
+def test_opd2_matching_support_reuses_scores_and_includes_sampled_token():
+    from verl.trainer.ppo.opd2 import collect_opd2_centering
+
+    student = torch.tensor([0.5, 0.3, 0.2]).log().expand(1, 3, 3)
+    teacher = torch.tensor([0.4, 0.5, 0.1]).log().expand_as(student)
+    reference = torch.tensor([0.2, 0.2, 0.6]).log().expand_as(student)
+    responses = torch.tensor([[1, 2, 2]])
+    valid = torch.tensor([[True, True, False]])
+    reward_ids = torch.tensor([[[0, 1], [0, 1], [0, 1]]])
+    data = DataProto.from_dict(tensors={
+        "responses": responses,
+        "response_mask": valid,
+        "student_top_k_ids": reward_ids.clone(),
+        "student_top_k_log_probs": student.gather(-1, reward_ids),
+        "teacher_on_student_log_probs": teacher.gather(-1, reward_ids),
+        "teacher_ref_on_student_log_probs": reference.gather(-1, reward_ids),
+        "old_log_probs": student.gather(-1, responses.unsqueeze(-1)).squeeze(-1),
+        "teacher_sampled_log_probs": teacher.gather(-1, responses.unsqueeze(-1)).squeeze(-1),
+    })
+    original = {key: tensor.clone() for key, tensor in data.batch.items()}
+    reference_sampled = reference.gather(-1, responses.unsqueeze(-1)).squeeze(-1)
+
+    # The worker methods are unavailable here, so a repeated forward would fail.
+    result = collect_opd2_centering(data, None, None, None, 2, reference_sampled_logp=reference_sampled)
+
+    center_ids = torch.tensor([[[0, 1], [0, 2], [0, 1]]])
+    weights = student.gather(-1, center_ids).exp() * valid.unsqueeze(-1)
+    torch.testing.assert_close(result["opd2_center_mass"], weights.sum(-1))
+    torch.testing.assert_close(
+        result["opd2_delta_baseline"], (weights * (teacher - reference).gather(-1, center_ids)).sum(-1)
+    )
+    torch.testing.assert_close(
+        result["opd2_opd_baseline"], (weights * (teacher - student).gather(-1, center_ids)).sum(-1)
+    )
+    for key, tensor in original.items():
+        torch.testing.assert_close(data.batch[key], tensor, rtol=0, atol=0)
+
+
 @pytest.mark.parametrize("score_k", [8, 16, 64])
 def test_jsd_support_changes_only_selector_scores_not_direct_opd_rewards(monkeypatch, score_k):
     monkeypatch.setattr(dp_actor, "get_device_id", lambda: "cpu")

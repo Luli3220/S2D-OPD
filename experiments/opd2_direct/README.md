@@ -17,9 +17,9 @@ opd(v)   = log p_teacher(v) - log p_current_student(v)
 ```
 
 Compute each expectation under the **current student**, independently at each
-state. The centering support is its top-1024 token IDs, force-including the
-sampled token by replacing the last candidate if needed. Weights are the original
-full-vocabulary student probabilities, **without top-k renormalization**:
+state. The default centering support is the student top-16. If the sampled token
+is missing, replace the last entry in the centering support with the sampled
+token. Use full-vocabulary student probabilities as the weights:
 
 ```
 b_delta = sum_centering_support p_student(v) * delta(v)
@@ -70,10 +70,8 @@ positions, rather than dividing by the number of retained candidates.
   scales rewards by 0.1; these settings are **not** copied into this controlled
   mechanism-transfer experiment. Current-student probabilities, not initial
   student anchor probabilities, define the OPD agreement signal.
-- Follow the official top-1024 expectation convention and sampled-token
-  inclusion, but accumulate means in fp32 in bounded position chunks instead of
-  the official trainer's native bf16 reductions. Model forwards preserve the
-  existing training precision.
+- Follow the official sampled-token inclusion rule and accumulate expectations
+  in fp32. The default support is smaller than the paper's top-1024.
 
 Implementation reference:
 [official OPD2 trainer](https://github.com/naver-ai/opd2/blob/dca428a122219e7641e2981dd9bac71d4a7a6eb4/src/open_r1/trainers/opd2_trainer.py),
@@ -89,23 +87,20 @@ export PYTHON_BIN="$(command -v python)"
 export ACTOR_MODEL_PATH="/path/to/Qwen3-1.7B"
 export REWARD_MODEL_PATH="/path/to/JustRL-DeepSeek-1.5B"
 export TEACHER_REF_MODEL_PATH="/path/to/DeepSeek-R1-Distill-Qwen-1.5B"
-export VAL_BEFORE_TRAIN=False
-bash experiments/opd2_direct/train.sh
+export TRAIN_DATASET="/path/to/skywork-or1-math-dapo-original.parquet"
+TRAIN_SEED=43 EXPERIMENT_NAME=justrl_qwen3_1p7b_opd2_gateonly_k16_seed43 \
+  bash experiments/opd2_direct/train.sh
 ```
 
-The default launcher uses 8 GPUs and a separate experiment name. No seed override
-is invented by this launcher; reuse the matched baseline's actual seed setup.
-`OPD2_ENABLED=False` is the main script's default and leaves existing experiments
-unchanged. Simultaneous JSD/top-10%/entropy/TA selection is rejected.
+The default launcher uses 8 GPUs. Use the same training seed as the matched
+baseline. The launcher runs candidate gating with dense positions and anchor KL.
 
-The centering path adds one no-grad student, teacher, and teacher-reference
-forward per rollout. It scores specified IDs without constructing a 1024x1024
-teacher/student overlap matrix, reduces expectations in position chunks, and
-frees the large tensors before updating the actor. Top-1024 ID/probability banks
-still require more memory than the top-16 baseline.
+With center K = reward K = 16, the trainer uses the top-k and sampled-token
+scores it already computed for the student, teacher, and teacher reference.
+Setting `OPD2_CENTER_TOP_K` above 16 triggers three additional scoring forwards.
+The larger support also increases memory usage.
 
-Check `opd2/center_top_k=1024`, finite `opd2/center_support_mass` and
-`opd2/gate_keep_ratio`, and `opd2/weighted_reward_mean`. Gate retention is measured
-over valid candidate entries and varies during training; it is not expected to
-equal 10%. Actor reward/KL position keep ratios remain 1.0 because positions and
-the anchor KL remain dense. All masks, means and probability weights are detached.
+The default run logs `opd2/center_top_k=16` and `opd2/extra_scoring_pass=0`.
+`opd2/center_support_mass` tracks the student probability mass covered by the
+centering support. `opd2/gate_keep_ratio` tracks the fraction of valid candidates
+that pass the gate.

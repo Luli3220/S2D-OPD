@@ -1842,13 +1842,17 @@ class RayPPOTrainer:
                                         del ta_inputs, ta_output
 
                                 if self.use_opd2_gating:
+                                    center_top_k = int(self.config.actor_rollout_ref.actor.opd2_center_top_k)
                                     with marked_timer("compute_opd2_centering", timing_raw, color="orange"):
                                         centers = collect_opd2_centering(
                                             batch, self.actor_rollout_wg, self.rm_wg, self.teacher_ref_rm_wg,
-                                            int(self.config.actor_rollout_ref.actor.opd2_center_top_k),
+                                            center_top_k,
+                                            reference_sampled_logp=teacher_ref_raw.batch["teacher_sampled_log_probs"],
                                         )
                                         batch = batch.union(DataProto.from_dict(tensors=centers))
                                         del centers
+                                    metrics["opd2/center_top_k"] = center_top_k
+                                    metrics["opd2/extra_scoring_pass"] = int(center_top_k > top_k)
                                 if self.jsd_score_top_k > self.jsd_reward_top_k:
                                     with marked_timer("compute_jsd_scoring_support", timing_raw, color="orange"):
                                         jsd_scoring = collect_jsd_score_log_probs(
@@ -1892,9 +1896,6 @@ class RayPPOTrainer:
                                     metrics["opd2/center_support_mass"] = masked_mean(
                                         batch.batch["opd2_center_mass"], response_mask
                                     ).item()
-                                    metrics["opd2/center_top_k"] = int(
-                                        self.config.actor_rollout_ref.actor.opd2_center_top_k
-                                    )
                                     for key in ("opd2_delta_baseline", "opd2_opd_baseline",
                                                 "opd2_center_mass", "opd2_ungated_rm_scores"):
                                         batch.batch.pop(key)

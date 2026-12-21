@@ -69,7 +69,7 @@ LOG_PROB_TOP_K=${LOG_PROB_TOP_K:-16}
 # null preserves the original coupled support. A numeric value changes only JSD scoring.
 JSD_SCORE_TOP_K=${JSD_SCORE_TOP_K:-null}
 OPD2_ENABLED=${OPD2_ENABLED:-False}
-OPD2_CENTER_TOP_K=${OPD2_CENTER_TOP_K:-1024}
+OPD2_CENTER_TOP_K=${OPD2_CENTER_TOP_K:-16}
 TOP_K_STRATEGY=${TOP_K_STRATEGY:-only_stu}
 REWARD_WEIGHT_MODE=${REWARD_WEIGHT_MODE:-student_p}
 KL_LOSS_COEF=${KL_LOSS_COEF:-2.5}

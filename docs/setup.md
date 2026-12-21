@@ -217,8 +217,9 @@ Run `bash experiments/jsd_support/train.sh 8` or `64`. These set the independent
 ## OPD2-style gating + Direct-OPD
 
 Run `bash experiments/opd2_direct/train.sh` to transfer the centered-sign-agreement
-gate to our top-16 Direct-OPD update. Centering determines the gate only; surviving
-reward values remain exactly the original raw Direct-OPD rewards.
+gate to our top-16 Direct-OPD update. The default top-16 centering reuses the
+reward scores and sampled-token scores from the same forwards. Surviving
+candidates keep their original Direct-OPD rewards.
 See [the experiment notes](../experiments/opd2_direct/README.md)
 for exact centering, variable candidate retention, dense anchor KL and differences
 from the paper's sampled-token objective. This mode must not be combined with

@@ -134,7 +134,7 @@ class ActorConfig(BaseConfig):
     divergence_estimator: str = "JSD"
     jsd_score_top_k: Optional[int] = None
     opd2_enabled: bool = False
-    opd2_center_top_k: int = 1024
+    opd2_center_top_k: int = 16
     token_selection_score: str = "divergence"
     token_mask_scope: str = "both"
     use_kl_loss: bool = False

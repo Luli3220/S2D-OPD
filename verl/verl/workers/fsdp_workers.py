@@ -1007,7 +1007,7 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         if opd2_override is not None:
             if score_override is not None or not self.config.actor.get("opd2_enabled", False):
                 raise ValueError("OPD2 centering override requires its dedicated gating mode")
-            if opd2_override != self.config.actor.get("opd2_center_top_k", 1024):
+            if opd2_override != self.config.actor.get("opd2_center_top_k", 16):
                 raise ValueError("OPD2 centering override differs from the configured support")
             data.meta_info["top_k"] = opd2_override
         if score_override is not None:
@@ -2154,6 +2154,11 @@ class RewardModelWorker(Worker, DistProfilerExtension):
                                 top_k=top_k,
                                 strategy=strategy,
                                 top_p_intersec_p=top_p_intersec_p,
+                            )
+                         else:
+                            log_normalizer = torch.logsumexp(logits_rmpad, dim=-1, keepdim=True)
+                            local_top_k_log_probs_on_student_ids = (
+                                logits_rmpad.gather(dim=-1, index=local_top_k_ids) - log_normalizer
                             )
 
                     else:

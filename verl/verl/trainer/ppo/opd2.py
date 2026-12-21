@@ -33,7 +33,7 @@ def validate_opd2_gating(actor_config, reward_k: int, reward_mode: str, strategy
         raise ValueError("OPD2-style gating must not be combined with independent JSD scoring")
     if actor_config.get("token_selection_score", "divergence") != "divergence":
         raise ValueError("OPD2-style gating must not be combined with other selector modes")
-    center_k = actor_config.get("opd2_center_top_k", 1024)
+    center_k = actor_config.get("opd2_center_top_k", 16)
     if type(center_k) is not int or center_k < reward_k:
         raise ValueError("opd2_center_top_k must be an integer at least as large as reward top-k")
     return True
@@ -79,8 +79,42 @@ def student_weighted_expectation(student_logp, target_logp, response_mask, chunk
     return output
 
 
-def collect_opd2_centering(batch, actor_worker, teacher_worker, reference_worker, center_k: int) -> dict:
-    """Score an independent top-1024 support; keep all Direct-OPD tensors intact."""
+def _center_from_reward_log_probs(batch, reference_sampled_logp) -> dict:
+    """Reuse the reward and sampled-token scores while preserving reward candidates."""
+    import torch
+
+    student = batch["student_top_k_log_probs"]
+    valid = batch["response_mask"].to(student.device).bool()
+    responses = batch["responses"].to(student.device)
+    candidate_ids = batch["student_top_k_ids"].to(student.device)
+    missing = valid & ~(candidate_ids == responses.unsqueeze(-1)).any(dim=-1)
+
+    def replace_last(log_probs, sampled_logp):
+        log_probs = log_probs.detach().to(student.device)
+        sampled_logp = sampled_logp.detach().to(student.device)
+        last = torch.where(missing, sampled_logp, log_probs[..., -1])
+        return torch.cat((log_probs[..., :-1], last.unsqueeze(-1)), dim=-1)
+
+    centered_student = replace_last(student, batch["old_log_probs"])
+    teacher = replace_last(batch["teacher_on_student_log_probs"], batch["teacher_sampled_log_probs"])
+    reference = replace_last(batch["teacher_ref_on_student_log_probs"], reference_sampled_logp)
+    mean_student = student_weighted_expectation(centered_student, centered_student, valid)
+    mean_teacher = student_weighted_expectation(centered_student, teacher, valid)
+    mean_reference = student_weighted_expectation(centered_student, reference, valid)
+    return {
+        "opd2_delta_baseline": mean_teacher - mean_reference,
+        "opd2_opd_baseline": mean_teacher - mean_student,
+        "opd2_center_mass": student_weighted_expectation(centered_student, None, valid),
+    }
+
+
+def collect_opd2_centering(
+    batch, actor_worker, teacher_worker, reference_worker, center_k: int, *, reference_sampled_logp
+) -> dict:
+    """Reuse matching reward support, or score a separate larger support."""
+    if center_k == batch.batch["student_top_k_log_probs"].shape[-1]:
+        return _center_from_reward_log_probs(batch.batch, reference_sampled_logp)
+
     scoring = batch.select(
         batch_keys=["responses", "response_mask", "input_ids", "attention_mask", "position_ids"],
         meta_info_keys=[],
@@ -90,8 +124,7 @@ def collect_opd2_centering(batch, actor_worker, teacher_worker, reference_worker
     student_output = actor_worker.compute_log_prob(scoring)
     scoring = scoring.union(student_output)
     scoring.meta_info.pop("opd2_center_top_k_override", None)
-    # Existing reward-worker K=0 + supplied candidate IDs gathers cross log-probs
-    # directly, without allocating an unnecessary 1024x1024 top-k overlap matrix.
+    # Gather cross log-probs for the supplied IDs without a top-k overlap matrix.
     scoring.meta_info["log_prob_top_k"] = 0
     scoring.meta_info["top_k_strategy"] = "only_stu"
     if "entropys" in scoring.batch.keys():
